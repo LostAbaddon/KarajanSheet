@@ -29,6 +29,7 @@ pip-wheel-metadata/
 Python/
 env/
 ENV/
+node_modules/
 
 # Audio output files
 *.wav
@@ -39,11 +40,13 @@ test*.*
 
 # Excluded data files
 docs/
-塔塔.txt
-无恙.txt
-无恙2.txt
-季老师.txt
+characters/
 script.md
 template.md
 output.*
 podcast.*
+
+# Karajan Studio
+.claude/
+drafts/
+sheets/

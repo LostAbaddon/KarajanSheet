@@ -398,20 +398,35 @@ def parse_script(filepath: str) -> Script:
             current_segment.trim_start = parse_time(trim_match.group(1))
             current_segment.trim_end = parse_time(trim_match.group(2))
             return True
-        # vol:
-        vol_match = re.match(
+        # vol: 支持两种格式
+        #   格式 1（ranged）:  vol: <start> - [end] <spec>
+        #   格式 2（full-seg）: vol: <spec>   → 对整个 segment 生效
+        vol_ranged = re.match(
             r"^vol:\s+(-?[\d.]+[s%]?)\s*-\s*(-?[\d.]+[s%]?)?\s+(.+)$",
             line, re.IGNORECASE
         )
-        if vol_match:
-            start_str = vol_match.group(1)
-            end_str = vol_match.group(2)
-            spec_str = vol_match.group(3).strip()
+        if vol_ranged:
+            start_str = vol_ranged.group(1)
+            end_str = vol_ranged.group(2)
+            spec_str = vol_ranged.group(3).strip()
             start = parse_time(start_str)
             end = parse_time(end_str) if end_str else None
             left_gain, right_gain, all_gain, to_left, to_right, to_all = parse_vol_spec(spec_str)
             current_segment.vol_commands.append(
                 VolCommand(start=start, end=end,
+                           left_gain=left_gain, right_gain=right_gain,
+                           all_gain=all_gain,
+                           to_left_gain=to_left, to_right_gain=to_right,
+                           to_all_gain=to_all)
+            )
+            return True
+
+        vol_full = re.match(r"^vol:\s+(.+)$", line, re.IGNORECASE)
+        if vol_full:
+            spec_str = vol_full.group(1).strip()
+            left_gain, right_gain, all_gain, to_left, to_right, to_all = parse_vol_spec(spec_str)
+            current_segment.vol_commands.append(
+                VolCommand(start=parse_time("0s"), end=None,
                            left_gain=left_gain, right_gain=right_gain,
                            all_gain=all_gain,
                            to_left_gain=to_left, to_right_gain=to_right,
@@ -1024,13 +1039,6 @@ def _render_track(track: Track, sr: int, base_path: str,
             _, data = tts_cache[(track.name, i)]
         else:
             data = _process_segment_data(seg, sr, base_path, base_volume, script, track)
-        # 仅对非缓存段做后处理（TTS 缓存数据已在 Step A 完成）
-        if (tts_cache is None or (track.name, i) not in tts_cache) and seg.trim_start is not None and seg.trim_end is not None:
-            data = apply_trim(data, sr, seg.trim_start, seg.trim_end)
-        if (tts_cache is None or (track.name, i) not in tts_cache) and base_volume is not None:
-            data = normalize_loudness(data, base_volume)
-        if (tts_cache is None or (track.name, i) not in tts_cache) and seg.vol_commands:
-            data = apply_volume_commands(data, sr, seg.vol_commands)
         seg_datas.append(data)
         seg_durations.append(len(data) / sr)
 
